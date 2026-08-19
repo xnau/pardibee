@@ -8,7 +8,7 @@
  * @author     Roland Barker <webdesign@xnau.com>
  * @copyright  2018  xnau webdesign
  * @license    GPL3
- * @version    1.4.1
+ * @version    1.4.2
  * @link       http://xnau.com/wordpress-plugins/
  * @depends    
  */
@@ -1129,7 +1129,8 @@ class PDb_Manage_Fields_Updates {
    */
   private function sanitize_id_list( $name = 'list' )
   {
-    return filter_var_array( $_POST[ $name ], FILTER_SANITIZE_NUMBER_INT );
+      // return an empty array if the list is an invalid type #3301
+    return isset( $_POST[ $name ] ) && is_array( $_POST[ $name ] ) ? filter_var_array( $_POST[ $name ], FILTER_SANITIZE_NUMBER_INT ) : array();
   }
 
   /**
