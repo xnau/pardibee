@@ -8,7 +8,7 @@
  * @author     Roland Barker <webdesign@xnau.com>
  * @copyright  2015 xnau webdesign
  * @license    GPL2
- * @version    1.16
+ * @version    1.17
  * @link       http://xnau.com/wordpress-plugins/
  */
 defined( 'ABSPATH' ) || exit;
@@ -695,12 +695,11 @@ return $field->name() === $fieldname;
     $all_allowed = wp_cache_get( $cachekey, $type );
 
     if ( !$all_allowed ) {
-      $base_attributes = [
+      $base_attributes = array_merge(  [
           'id' => 1,
           'class' => 1,
-          'style' => 1,
-          'data-*' => 1,
-      ];
+          'style' => 1
+      ], self::data_attribute_whitelist() );
 
       if ( Participants_Db::plugin_setting_is_true( 'allow_js_atts', false ) ) {
         $base_attributes = $base_attributes + self::js_attributes();
@@ -811,8 +810,95 @@ return $field->name() === $fieldname;
     return Participants_Db::apply_filters( 'allowed_html_' . $type, $all_allowed );
   }
   
-  
-  
+  /**
+   * provides a list of all data- attributes used by the plugin
+   * 
+   * @return array
+   */
+  private static function data_attribute_whitelist() 
+  {
+        $att_names = [
+            'dismiss',
+            'dismissable',
+            'action',
+            'id',
+            'title',
+            'thing-name',
+            'thing',
+            'message',
+            'email-values',
+            'submit',
+            'index',
+            'group-id',
+            'numid',
+            'title',
+            'fieldname',
+            'order',
+            'page',
+            'groupname',
+            'field-group',
+            'field-name',
+            'ref',
+            'fieldvalue',
+            'rating',
+            'favorited',
+            'field',
+            'record',
+            'placeholder',
+            'interactionid',
+            'layout',
+            'child-limit',
+            'type',
+            'parentid',
+            'return',
+            'typename',
+            'submit',
+            'before',
+            'after',
+            'email-values',
+            'groupname',
+            'default',
+            'fieldname',
+            'media',
+            'allowed',
+            'maxfiles',
+            'maxsize',
+            'acceptfiles',
+            'module',
+            'button_text',
+            'dragdrop_text',
+            'preview',
+            'media',
+            'grouptitle',
+            'wishlist',
+            'dismiss',
+            'userid',
+            'log',
+            'record_id',
+            'nonce',
+            'action',
+            'group-id',
+            'numid',
+            'logname',
+            'groupid',
+            'imagesrc',
+            'pw',
+            'toggle',
+            'field-name',
+            'pid',
+            'recaptcha-id'
+        ];
+        
+        $allowed = array();
+        
+        foreach( $att_names as $name )
+        {
+            $allowed[ 'data-' . $name ] = 1;
+        }
+        
+        return $allowed;
+    }
+    
   /**
    * tells if the current field allows HTML tags
    * 
