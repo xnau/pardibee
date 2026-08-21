@@ -250,7 +250,6 @@ abstract class calculated_field extends dynamic_db_field {
       $postext = '<span class="pdb-postcontent">' . wp_kses_post( $this->field->get_attribute('data-after') ) . '</span>';
     }
     
-    
     return $pretext . $this->template->front_text() . $formatted_value . $this->template->back_text() . $postext;
   }
   
