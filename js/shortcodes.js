@@ -1,7 +1,7 @@
 /*
  * Participants Database Plugin
  * 
- * @version 1.2
+ * @version 1.3
  * 
  * xnau webdesign xnau.com
  * 
@@ -60,12 +60,6 @@ PDbShortcodes = (function ($) {
       // place email obfuscation
       $('a.obfuscate[data-email-values]').each(function () {
         $(this).PDb_email_obfuscate();
-      });
-      $('[data-before]').each(function () {
-        precontent($(this));
-      });
-      $('[data-after]').each(function () {
-        postcontent($(this));
       });
       
       // if there is a thanks or error message, scroll to it
