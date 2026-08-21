@@ -853,8 +853,6 @@ return $field->name() === $fieldname;
             'return',
             'typename',
             'submit',
-            'before',
-            'after',
             'email-values',
             'groupname',
             'default',
