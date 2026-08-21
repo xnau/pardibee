@@ -38,13 +38,6 @@ PDbAdmin = (function ($) {
       $('a.obfuscate[data-email-values]').each(function () {
         $(this).PDb_email_obfuscate();
       });
-      $('.pdb-horiz-scroll-scroller').doubleScroll();
-      $('[data-before]').each(function () {
-        precontent($(this));
-      });
-      $('[data-after]').each(function () {
-        postcontent($(this));
-      });
       $('div.settings-subsection').closest('tr').addClass('settings-subsection-row').before('<tr class="settings-subsection-row-spacer"></tr>');
     }
   }
