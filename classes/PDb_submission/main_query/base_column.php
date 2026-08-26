@@ -201,8 +201,8 @@ abstract class base_column {
         $initialvalue = implode( ', ', $initialvalue );
       }
       
-      $value = Participants_Db::field_html_is_allowed( $this->field->name() ) ? wp_kses( trim( $initialvalue ), Participants_Db::allowed_html( 'post' ) ) : strip_tags( trim( $initialvalue ) );
-
+      $value = Participants_Db::field_html_is_allowed( $this->field->name() ) ? wp_kses( trim( Participants_Db::strip_json( $initialvalue ) ), Participants_Db::allowed_html( 'post' ) ) : wp_strip_all_tags( trim( $initialvalue ) );
+      
       $returnvalue = Participants_Db::_prepare_string_mysql( $value );
     }
 
