@@ -685,7 +685,7 @@ return $field->name() === $fieldname;
   /**
    * provides the allowed HTML array for different contexts
    * 
-   * @param string $type for now, will be either "post" or "form"
+   * @param string $type 'post', 'form'
    * @return array
    */
   public static function allowed_html( $type )
@@ -695,14 +695,19 @@ return $field->name() === $fieldname;
     $all_allowed = wp_cache_get( $cachekey, $type );
 
     if ( !$all_allowed ) {
-      $base_attributes = array_merge(  [
+      $base_attributes = [
           'id' => 1,
           'class' => 1,
           'style' => 1
-      ], self::data_attribute_whitelist() );
+      ];
+      
+      if ( $type === 'form' )
+      {
+        $base_attributes += self::data_attribute_whitelist();
 
-      if ( Participants_Db::plugin_setting_is_true( 'allow_js_atts', false ) ) {
-        $base_attributes = $base_attributes + self::js_attributes();
+        if ( Participants_Db::plugin_setting_is_true( 'allow_js_atts', false ) ) {
+          $base_attributes = $base_attributes + self::js_attributes();
+        }
       }
 
       $allowed = [
@@ -853,7 +858,6 @@ return $field->name() === $fieldname;
             'return',
             'typename',
             'submit',
-            'email-values',
             'groupname',
             'default',
             'fieldname',
@@ -897,7 +901,28 @@ return $field->name() === $fieldname;
         return $allowed;
     }
     
-  /**
+    /**
+     * clears out any JSON or JS arrays in html attributes
+     * 
+     * @param type $string
+     * @return string
+     */
+    public static function strip_json($string) {
+
+        $test_string = stripslashes( html_entity_decode( $string, ENT_QUOTES ));
+        
+        $pattern = '/=\s*\\\?["\']\s*([{\[][^}\]]*[}\]])/';
+
+        // Detects attribute fields with curly brackets or arrays
+        if (preg_match_all( $pattern, $test_string, $matches)) {
+            // if we find strings that look like json objects or arrays, strip them out
+            $string = preg_replace( $pattern, '', $test_string );
+        }
+        
+        return $string;
+    }
+
+    /**
    * tells if the current field allows HTML tags
    * 
    * @param string $fieldname
