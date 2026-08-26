@@ -15,15 +15,21 @@ PDbAdmin = (function ($) {
     }));
   }
   $.fn.PDb_email_obfuscate = function () {
-    var address, link;
-    var el = this;
+    var address, link,
+            el = this;
     try {
       address = jQuery.parseJSON(el.attr('data-email-values'));
     } catch (e) {
       return;
     }
-    link = ''.concat(address.name, '@', address.domain);
-    el.attr('href', 'mailto:' + link).html(link).addClass('obfuscated');
+    link = PDb_stripHtml(''.concat(address.name, '@', address.domain));
+    el.attr('href', 'mailto:' + link).html(link).addClass('obfuscated').removeAttr('data-email-values');
+    
+    function PDb_stripHtml(s) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(s, 'text/html');
+      return doc.body.textContent || "";
+    }
   }
   return {
     init : function () {
