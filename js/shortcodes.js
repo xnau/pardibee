@@ -1,7 +1,7 @@
 /*
  * Participants Database Plugin
  * 
- * @version 1.3
+ * @version 1.4
  * 
  * xnau webdesign xnau.com
  * 
@@ -43,8 +43,14 @@ PDbShortcodes = (function ($) {
     } catch (e) {
       return;
     }
-    link = ''.concat(address.name, '@', address.domain);
-    el.attr('href', 'mailto:' + link).html(link).addClass('obfuscated');
+    link = PDb_stripHtml(''.concat(address.name, '@', address.domain));
+    el.attr('href', 'mailto:' + link).html(link).addClass('obfuscated').removeAttr('data-email-values');
+    
+    function PDb_stripHtml(s) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(s, 'text/html');
+      return doc.body.textContent || "";
+    }
   }
   return {
     init : function () {
