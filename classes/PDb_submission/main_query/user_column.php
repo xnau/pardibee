@@ -87,7 +87,9 @@ class user_column extends base_column {
         }
 
         global $allowedposttags;
-        $this->value = is_null( $initialvalue ) ? null : wp_kses( stripslashes( $initialvalue ), $allowedposttags );
+        
+        $this->value = is_null( $initialvalue ) ? null : wp_kses( stripslashes( $initialvalue ), Participants_Db::allowed_html('post') );
+        
         break;
 
       case 'date':
