@@ -3304,20 +3304,23 @@ class Participants_Db extends PDb_Base {
    */
   public static function pdb_list_filter()
   { 
-    $multi = isset( $_POST['search_field'] ) && is_array( $_POST['search_field'] );
-    $postinput = filter_input_array( INPUT_POST, self::search_post_filter( $multi ) );
+    if ( check_ajax_referer( PDb_List::$list_filter_nonce_key ) )
+    {
+        $multi = isset( $_POST['search_field'] ) && is_array( $_POST['search_field'] );
+        $postinput = filter_input_array( INPUT_POST, self::search_post_filter( $multi ) );
 
-    self::$instance_index = empty( $postinput['target_instance'] ) ? $postinput['instance_index'] : $postinput['target_instance'];
+        self::$instance_index = empty( $postinput['target_instance'] ) ? $postinput['instance_index'] : $postinput['target_instance'];
 
-    global $post;
+        global $post;
 
-    if ( !is_object( $post ) ) {
-      $post = get_post( $postinput['postID'] );
+        if ( !is_object( $post ) ) {
+          $post = get_post( $postinput['postID'] );
+        }
+
+        self::print_list_search_result( $post, self::$instance_index );
+
+        do_action( Participants_Db::$prefix . 'list_ajax_complete', $post );
     }
-
-    self::print_list_search_result( $post, self::$instance_index );
-
-    do_action( Participants_Db::$prefix . 'list_ajax_complete', $post );
 
     exit;
   }
