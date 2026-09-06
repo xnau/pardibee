@@ -8,7 +8,7 @@
  * @author     Roland Barker <webdesign@xnau.com>
  * @copyright  2015 xnau webdesign
  * @license    GPL2
- * @version    2.7
+ * @version    2.8
  * @link       http://xnau.com/wordpress-plugins/
  * @depends    Participants_Db class
  * 
@@ -40,9 +40,19 @@ class PDb_List_Query {
    * @var array of column names
    */
   private $columns;
+  
+  /**
+   * @var array of searchable columns
+   */
+  private $searchable_columns = array();
+  
+  /**
+   * @var array of sortable columns
+   */
+  private $sortable_columns = array();
 
   /**
-   * @var bool true if current statement is whithin parnentheses
+   * @var bool true if current statement is within parentheses
    */
   private $inparens;
 
@@ -128,10 +138,15 @@ class PDb_List_Query {
     $this->instance_index = $List->instance_index;
     $this->module = $List->module;
     $this->_reset_filters();
-    $this->set_sort( $List->shortcode_atts[ 'orderby' ], $List->shortcode_atts[ 'order' ] );
+    $this->set_sort( $List->shortcode_atts[ 'orderby' ], $List->shortcode_atts[ 'order' ], true );
     $this->_set_columns( $List->display_columns );
     $this->suppress = $List->attribute_true( 'suppress' );  // filter_var( $List->shortcode_atts['suppress'], FILTER_VALIDATE_BOOLEAN );
     $this->_add_filter_from_shortcode_filter( $List->shortcode_atts[ 'filter' ] );
+    
+    $this->searchable_columns = Participants_Db::$session->getArray( $this->query_session_name() )['searchable_columns'];
+    
+    $this->sortable_columns = array_values( $List->sortables );
+    
 
     /*
      * the following configurations only apply to list and search shortcode pages, not API calls
@@ -257,19 +272,25 @@ class PDb_List_Query {
    * 
    * @param array|string $fields array or comma-separated string of field names
    * @param array|string $ascdesc array or comma-separated list of sort direction strings
+   * @param bool $is_shortcode true if the sorting values are from a shortcode
    * @return null
    */
-  public function set_sort( $fields, $ascdesc )
+  public function set_sort( $fields, $ascdesc, $is_shortcode = false )
   {
     $esc_ascdesc = function ( $asd ) {
       return strtolower( $asd ) === 'desc' ? 'DESC' : 'ASC';
     };
-    $this->sort = array();
     $fields = $this->_to_array( $fields );
     $ascdesc = $this->_to_array( $ascdesc );
     $ascdesc_value = $esc_ascdesc( 'asc' );
-    for ( $i = 0; $i < count( $fields ); $i++ ) {
-      if ( !empty( $fields[ $i ] ) && PDb_Form_Field_Def::is_field( $fields[ $i ] ) || $fields[ $i ] === 'random' ) {
+    
+    for ( $i = 0; $i < count( $fields ); $i++ )
+    {
+      if ( !empty( $fields[ $i ] ) && ( $this->is_sortable_field( $fields[ $i ], $is_shortcode ) || $fields[ $i ] === 'random' ) ) 
+      {
+        if ( $i === 0 ){
+            $this->sort = array();
+        }
         $ascdesc_value = isset( $ascdesc[ $i ] ) ? $esc_ascdesc( $ascdesc[ $i ] ) : $ascdesc_value;
         $this->sort[ $fields[ $i ] ] = array(
             'field' => $fields[ $i ],
@@ -1024,7 +1045,7 @@ class PDb_List_Query {
     /*
      * check if we have a valid column name
      */
-    if ( !PDb_Form_Field_Def::is_field( $field_name ) ) {
+    if ( ! $this->is_valid_field( $field_name, $shortcode ) ) {
       
       Participants_Db::debug_log('Undefined field "' . $field_name . '" in list filter', 1 );
       
@@ -1314,6 +1335,44 @@ class PDb_List_Query {
       $this->subclauses[ $field_def->name() ][] = $filter;
     }
   }
+  
+  /**
+   * checks the field name for validity
+   * 
+   * this checks for fields that are searchable, or if the field is in the 
+   * shortcode filter, that is is a valid field of any kind
+   * 
+   * @param string $field_name
+   * @param bool $is_shortcode_filter
+   * @return bool true if the field is valid
+   */
+  private function is_valid_field( $field_name, $is_shortcode_filter )
+  {
+      if ( $is_shortcode_filter )
+      {
+          return PDb_Form_Field_Def::is_field( $field_name );
+      }
+      
+      return in_array( $field_name, $this->searchable_columns );
+  }
+  
+  /**
+   * checks the field name for a sortable field
+   *
+   * 
+   * @param string $field_name
+   * @param bool $is_shortcode_filter
+   * @return bool true if the field is sortable
+   */
+  private function is_sortable_field( $field_name, $is_shortcode_filter )
+  {
+      if ( $is_shortcode_filter )
+      {
+          return PDb_Form_Field_Def::is_field( $field_name );
+      }
+      
+      return in_array( $field_name, $this->sortable_columns );
+  }
 
   /**
    * provides the mysql word boundary codes
@@ -1384,6 +1443,17 @@ class PDb_List_Query {
     }
     return $value === '';
   }
+  
+  /**
+   * sets the searchable columns array
+   * 
+   * @param array $column_list
+   */
+  public function set_searchable_columns( Array $column_list )
+  {
+      $this->searchable_columns = $column_list;
+      $this->_save_query_session();
+  }
 
   /**
    * saves the query object into a session variable
@@ -1402,7 +1472,8 @@ class PDb_List_Query {
         'where_clauses' => $this->subclauses,
         'sort' => $this->sort,
         'clause_count' => $this->clause_count,
-        'is_search' => $this->is_search_result
+        'is_search' => $this->is_search_result,
+        'searchable_columns' => $this->searchable_columns,
     );
     Participants_Db::$session->set( $this->query_session_name(), $save );
   }
@@ -1464,6 +1535,8 @@ class PDb_List_Query {
     if ( is_array( $sort ) ) {
       $this->sort = $sort;
     }
+    
+    $this->searchable_columns = $data['searchable_columns'];
 
     return true;
   }
