@@ -11,7 +11,7 @@
  * @author     Roland Barker <webdesign@xnau.com>
  * @copyright  2015 - 2015 xnau webdesign
  * @license    GPL2
- * @version    2.1
+ * @version    2.2
  * @link       http://wordpress.org/extend/plugins/participants-database/
  */
 if ( !defined( 'ABSPATH' ) )
@@ -115,6 +115,11 @@ class PDb_List extends PDb_Shortcode {
    * @var string nonce key string
    */
   public static $list_filter_nonce_key = 'list-filter';
+  
+  /**
+   * @var array of searchable columns
+   */
+  private $search_columns = array();
 
   /**
    * initializes and outputs the list on the frontend as called by the shortcode
@@ -155,6 +160,12 @@ class PDb_List extends PDb_Shortcode {
 
       wp_enqueue_script( Participants_Db::$prefix . 'list-filter' );
     }
+
+    /*
+     * set the initial sortable field list; this is the set of all fields that are 
+     * both marked "sortable" and currently displayed in the list
+     */
+    $this->_set_default_sortables();
     
     /*
      * instantiate the List Query object
@@ -167,12 +178,6 @@ class PDb_List extends PDb_Shortcode {
 
     // set up the iteration data
     $this->_setup_iteration();
-
-    /*
-     * set the initial sortable field list; this is the set of all fields that are 
-     * both marked "sortable" and currently displayed in the list
-     */
-    $this->_set_default_sortables();
 
     $this->is_search_result = $this->list_query->is_search_result();
 
@@ -622,6 +627,7 @@ class PDb_List extends PDb_Shortcode {
         'target_instance' => $this->shortcode_atts['target_instance'],
         'instance_index' => $this->instance_index,
         'pagelink' => $this->prepare_page_link( $_SERVER['REQUEST_URI'] ),
+        '_ajax_nonce' => wp_create_nonce( PDb_List::$list_filter_nonce_key ),
     );
   }
 
@@ -665,31 +671,33 @@ class PDb_List extends PDb_Shortcode {
      * @param array of column $title => $name
      * @return array
      */
-    $search_columns = Participants_Db::apply_filters( 'searchable_columns', $this->column_options( $this->searchable_columns( self::field_list( $columns ) ) ) );
+    $this->search_columns = Participants_Db::apply_filters( 'searchable_columns', $this->searchable_columns( self::field_list( $columns ) ) );
+    
+    $this->list_query->set_searchable_columns( array_values( $this->search_columns ) );
     
     $all_string = $all ? $all : self::setting_string( 'search_selector_prompt' );
     $base_array = array( $all_string => 'none', PDb_FormElement::null_select_key() => false );
     
-    if ( in_array( $this->shortcode_atts['default_search_field'], $search_columns ) ) {
+    if ( in_array( $this->shortcode_atts['default_search_field'], $this->search_columns ) ) {
       $base_array = array( PDb_FormElement::null_select_key() => false );
       if ( $value === false ) {
         $value = $this->shortcode_atts['default_search_field'];
       }
     }
 
-    if ( count( $search_columns ) > 1 ) {
+    if ( count( $this->search_columns ) > 1 ) {
       $element = array(
           'type' => 'dropdown',
           'name' => 'search_field' . ($multi ? '[]' : ''),
           'value' => $value,
           'class' => 'search-item',
-          'options' => array_merge($base_array,$search_columns),
+          'options' => array_merge($base_array,$this->search_columns),
       );
     } else {
       $element = array(
           'type' => 'hidden',
           'name' => 'search_field' . ($multi ? '[]' : ''),
-          'value' => current( $search_columns ),
+          'value' => current( $this->search_columns ),
           'class' => 'search-item',
       );
     }
@@ -701,14 +709,13 @@ class PDb_List extends PDb_Shortcode {
   }
   
   /**
-   * provides the final list of search columns for the selector
+   * provides the final list of searchable columns
    * 
-   * @param array $searchable_columns
    * @return array
    */
-  protected function column_options( $searchable_columns )
+  public function searchable_column_list()
   {
-    return $searchable_columns;
+    return $this->search_columns;
   }
 
   /**
