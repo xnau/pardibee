@@ -4,7 +4,7 @@
  * Plugin URI: https://xnau.com/wordpress-plugins/participants-database
  * Description: Plugin for managing a database of participants, members or volunteers
  * Author: Roland Barker, xnau webdesign
- * Version: 2.7.8.5
+ * Version: 2.7.8.6.3
  * Author URI: https://xnau.com
  * License: GPL3
  * Text Domain: participants-database
@@ -2361,6 +2361,7 @@ class Participants_Db extends PDb_Base {
         'previous_multipage' => FILTER_SANITIZE_SPECIAL_CHARS,
         'export_selection' => FILTER_SANITIZE_SPECIAL_CHARS,
         'pdb_modified' => FILTER_VALIDATE_INT,
+        'instance_index' => FILTER_VALIDATE_INT,
     );
     /*
      * $post_input is used for control functions, not for the dataset
@@ -2389,7 +2390,14 @@ class Participants_Db extends PDb_Base {
      * of fields, not just what's found in the POST array
      */
     $columns = false;
-    if ( !empty( $post_input['pdb_data_keys'] ) ) {
+    
+    $session_key = PDb_Shortcode::field_list_session_key( $post_input['action'], $post_input['instance_index'] );
+    $session_columns = self::$session->get($session_key);
+    self::$session->clear($session_key);
+    
+    if ( $session_columns ) {
+      $columns = self::get_field_indices( $session_columns, false );
+    } elseif ( !empty( $post_input['pdb_data_keys'] ) ) {
       $columns = self::get_data_key_columns( $post_input['pdb_data_keys'] );
     }
 
