@@ -1473,9 +1473,25 @@ abstract class PDb_Shortcode {
         $displayed[] = $field->name();
       }
     }
+    
+    $field_index_list = PDb_Base::get_field_indices( array_unique( array_merge( $displayed, array_keys( $this->hidden_fields ) ) ) );
+    
+    // store the index list in a session varibale
+    $key = self::field_list_session_key( $this->module, $this->instance_index );
+    Participants_Db::$session->set( $key, $field_index_list );
 
-    return implode( '.', PDb_Base::get_field_indices( array_unique( array_merge( $displayed, array_keys( $this->hidden_fields ) ) ) ) );
-//    return PDb_Base::xcrypt(implode('.', PDb_Base::get_field_indices(array_unique(array_merge($displayed, array_keys($this->hidden_fields))))));
+    return implode( '.', $field_index_list );
+  }
+  
+  /**
+   * provides the field index list session value key
+   * 
+   * @param string $module
+   * @param int $instance_index
+   * @return string
+   */
+  public static function field_list_session_key( $module, $instance_index ) {
+      return $module . '_field_list_key-' . $instance_index;
   }
 
   /**
