@@ -9,7 +9,7 @@
  * @author     Roland Barker <webdeign@xnau.com>
  * @copyright  2018 xnau webdesign
  * @license    GPL2
- * @version    2.15
+ * @version    2.16
  * @link       http://xnau.com/wordpress-plugins/
  */
 defined( 'ABSPATH' ) || exit;
@@ -1490,16 +1490,30 @@ class PDb_Field_Item extends PDb_Form_Field_Def {
   /**
    * provides an image object
    * 
+   * returns a cached object if found
+   * 
    * @return PDb_Image instance
    */
   protected function image_instance()
   {
-    return new PDb_Image( array(
-        'filename' => $this->value(),
-        'link' => $this->link(),
-        'module' => $this->module(),
-        'attributes' => $this->attributes(),
+      $filename = $this->value();
+      $image_instance = $filename !== '' ? wp_cache_get( $filename, $this->name() ) : false;
+      
+      if ( ! is_a( $image_instance, 'PDb_Image' ) )
+      {
+        $image_instance = new PDb_Image( array(
+            'filename' => $filename,
+            'link' => $this->link(),
+            'module' => $this->module(),
+            'attributes' => $this->attributes(),
             ) );
+        
+        if ( $filename !== '' ) {
+            wp_cache_set( $filename, $image_instance, $this->name(), Participants_Db::cache_expire() );
+        }
+      }
+      
+      return $image_instance;
   }
   
   /**
