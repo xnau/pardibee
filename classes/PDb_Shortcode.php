@@ -956,7 +956,7 @@ abstract class PDb_Shortcode {
   /**
    * builds a validated array of selected fields
    * 
-   * this looks for the 'field' attribute in the shortcode and if it finds it, goes 
+   * this looks for the 'fields' attribute in the shortcode and if it finds it, goes 
    * through the list of selected fields and sets up an array of valid fields that 
    * can be used in a database query 
    */
