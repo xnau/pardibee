@@ -365,20 +365,19 @@ abstract class xnau_Image_Handler
 
          case (empty($this->image_file)):
 
-            if (!$this->in_admin())
+            if (!$this->in_admin()) {
                $status = $this->_showing_default_image();
-            else
+            } else {
                $status = 'admin';
+            }
             break;
 
          case ($this->test_absolute_path_image($this->image_file)) :
 
             $status = 'absolute';
             $this->image_uri = esc_url($this->image_file);
-            //$this->image_file = basename($this->image_file);
             $this->file_exists = true;
             $this->image_defined = true;
-            $this->set_image_dimensions($this->image_uri);
             break;
 
          default:
@@ -587,6 +586,17 @@ abstract class xnau_Image_Handler
    }
 
    /**
+    * check the URL for a valid string format
+    *
+    * @param string $url the path to test
+    * @return bool
+    */
+   protected function test_url_string($url)
+   {
+      return 0 !== preg_match("#^(https?:|)//.+$#", $url);
+   }
+
+   /**
     * tests an absolute url for validity
     * 
     * @param string $url
@@ -594,17 +604,29 @@ abstract class xnau_Image_Handler
     */
    protected function url_check($url)
    {
-      $host = parse_url($url, PHP_URL_HOST);
+      $ip_check = false;
+      $parsed_url = wp_parse_url($url);
+      
+      // check that the URL has a hostname and an allowed scheme
+      if ( ! empty($parsed_url['host']) && in_array($parsed_url['scheme'] ?? '', ['http', 'https'], true) )
+      {
+         $host = $parsed_url['host'];
+         $port = $parsed_url['port'] ?? ('https' === $parsed_url['scheme'] ? 443 : 80);
 
-      $host_ip = gethostbyname($host);
-
-      $ip_check = filter_var($host_ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+         // Resolve hostname to IPv4 and ensure it's a public IP
+         $ip = gethostbyname($host);
+         
+         if ( $ip !== $host && filter_var($ip, FILTER_VALIDATE_IP) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) )
+         {
+            $ip_check = true;
+         }
+      }
 
       $remote_check = false;
 
       if ($ip_check)
       {
-         $remote_check = $this->check_remote_resource($url, $host_ip);
+         $remote_check = $this->check_remote_resource($url, $host, $port, $ip);
       }
 
       return $ip_check && $remote_check;
@@ -615,58 +637,67 @@ abstract class xnau_Image_Handler
     * 
     * this uses cURL to prevent DNS rebinding
     * 
-    * @param string $url
-    * @param string $host_ip 
+    * @param string $url the image uri
+    * @param string $hostname
+    * @param int $port port number
+    * @param string $host_ip resolved ip for the host
     * @return bool true if it looks like a good external resource
     */
-   protected function check_remote_resource($url, $host_ip)
+   protected function check_remote_resource($url, $hostname, $port, $host_ip)
    {
-      if (!function_exists('curl_exec') || !is_callable('curl_exec'))
+      $remote_check = false;
+      
+      $pin_ip = function ($handle) use ($hostname, $port, $host_ip ) {
+         if (defined('CURLOPT_RESOLVE'))
+         {
+            curl_setopt($handle, CURLOPT_RESOLVE, ["{$hostname}:{$port}:{$host_ip}"]);
+         }
+         // Restrict cURL protocols strictly to HTTP/HTTPS
+         if (defined('CURLOPT_PROTOCOLS'))
+         {
+            curl_setopt($handle, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+         }
+      };
+
+      add_action('http_api_curl', $pin_ip, 10, 1);
+
+      // get the remote resource data without redirects
+      $response = wp_safe_remote_get($url, [
+          'timeout' => 10,
+          'redirection' => 0, 
+          'limit_response_size' => 5 * MB_IN_BYTES, // more than enough to get the image dimensions
+          ]);
+
+      remove_action('http_api_curl', $pin_ip, 10);
+      
+      if ( ! is_wp_error($response) )
       {
-         Participants_Db::debug_log(__METHOD__ . ' cURL php extension not installed');
-         return true;
+         $code = wp_remote_retrieve_response_code( $response );
+
+         if ( 200 === $code && $this->set_dimensions_from_image_data( wp_remote_retrieve_body( $response ) ) ) {
+             $remote_check = true;
+         }
       }
-
-      $parsedUrl = parse_url($url);
-      $host = $parsedUrl['host'];
-      $port = isset($parsedUrl['port']) ? $parsedUrl['port'] : ($parsedUrl['scheme'] === 'https' ? 443 : 80);
-
-      $ch = curl_init($url);
-
-      // This forces cURL to completely bypass any future DNS lookups for this request.
-      $resolveRule = ["{$host}:{$port}:{$host_ip}"];
-
-      curl_setopt_array($ch, [
-          CURLOPT_RETURNTRANSFER => true,
-          CURLOPT_HEADER => true,
-          CURLOPT_FOLLOWLOCATION => false, // prevent redirect rebinding
-          CURLOPT_RESOLVE => $resolveRule, // anti-rebinding
-          CURLOPT_TIMEOUT => 10
-      ]);
-
-      $response = curl_exec($ch);
-      $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-
-      if ($response === false)
-      {
-         Participants_Db::debug_log(__METHOD__ . ' resource check failed with cURL error: ' . curl_error($ch));
-         return false;
-      }
-
-      curl_close($ch);
-
-      return $responseCode == 200;
+      
+      return $remote_check;
    }
-
+   
    /**
-    * check the URL for a valid string format
-    *
-    * @param string $url the path to test
-    * @return bool
+    * sets the image dimensions for an external image
+    * 
+    * @param string $image_data
+    * @return bool true if the image data has dimensional values
     */
-   protected function test_url_string($url)
+   protected function set_dimensions_from_image_data( $image_data )
    {
-      return 0 !== preg_match("#^(https?:|)//.+$#", $url); //  previously: "#^(https?:|)//.+/.+\..{2,4}$#"
+      $imagesize = @getimagesizefromstring( $image_data );
+      
+      if ( $imagesize ) {
+         $this->width = $imagesize[0];
+         $this->height = $imagesize[1];
+      }
+      
+      return $imagesize !== false;
    }
    
    /**
@@ -724,8 +755,7 @@ abstract class xnau_Image_Handler
       $getimagesize = self::getimagesize($src);
 
       if (false !== $getimagesize)
-      {
-
+      {    
          $this->width = $getimagesize[0];
          $this->height = $getimagesize[1];
       }
