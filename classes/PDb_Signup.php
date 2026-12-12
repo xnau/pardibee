@@ -581,5 +581,23 @@ class PDb_Signup extends PDb_Shortcode {
       Participants_Db::$session->clear( $value );
     }
   }
+  
+  /**
+   * provides a list of the configured signup fields
+   * 
+   * @return array of field names
+   */
+  public static function configured_signup_field_list()
+  {
+     global $wpdb;
+
+      $sql = '
+         SELECT field.name
+         FROM ' . Participants_Db::$fields_table . ' field
+         JOIN ' . Participants_Db::$groups_table . ' fieldgroup ON field.group = fieldgroup.name 
+         WHERE field.signup = 1 ORDER BY fieldgroup.order, field.order ASC';
+
+      return $wpdb->get_col($sql);
+   }
 
 }
