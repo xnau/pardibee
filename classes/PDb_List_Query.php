@@ -143,7 +143,8 @@ class PDb_List_Query {
     $this->suppress = $List->attribute_true( 'suppress' );  // filter_var( $List->shortcode_atts['suppress'], FILTER_VALIDATE_BOOLEAN );
     $this->_add_filter_from_shortcode_filter( $List->shortcode_atts[ 'filter' ] );
     
-    $this->searchable_columns = Participants_Db::$session->getArray( $this->query_session_name() )['searchable_columns'];
+    $session_array = Participants_Db::$session->getArray( $this->query_session_name() );
+    $this->searchable_columns = isset( $session_array['searchable_columns'] ) ? $session_array['searchable_columns'] : [];
     
     $this->sortable_columns = array_values( $List->sortables );
     
