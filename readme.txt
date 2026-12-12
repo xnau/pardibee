@@ -297,6 +297,12 @@ Please report security bugs found in the source code of the Participants Databas
 
 == Changelog ==
 
+= 2.7.8.6 =
+* fixed list search parameter oracle exploit
+* fixed server-side request with malicious image URL
+* fixed reorder_groups SQL injection vulnerability
+* fixed signup form remote data injection
+
 = 2.7.8.4 =
 * fixed SQL injection vulnerability
 * fixed unauthenticated record adds/edits vulnerability
@@ -683,7 +689,8 @@ Also:
 
 == Upgrade Notice ==
 
-2.7.8.4 is a security update
+2.7.8.6 is an important security update
+
 
 == Plugin Support ==
 
