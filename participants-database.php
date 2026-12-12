@@ -2369,8 +2369,9 @@ class Participants_Db extends PDb_Base {
     $post_input = filter_input_array( INPUT_POST, $post_sanitize );
 
     // only process POST arrays from this plugin's pages
-    if ( empty( $post_input['subsource'] ) || $post_input['subsource'] != self::PLUGIN_NAME or empty( $post_input['action'] ) )
+    if ( empty( $post_input['subsource'] ) || $post_input['subsource'] != self::PLUGIN_NAME or empty( $post_input['action'] ) ) {
       return;
+    }
 
     // add a filter to check the submission before anything is done with it
     if ( self::apply_filters( 'check_submission', true ) === false )
@@ -2397,6 +2398,10 @@ class Participants_Db extends PDb_Base {
     
     if ( $session_columns ) {
       $columns = self::get_field_indices( $session_columns, false );
+    } else {
+       // no session found: abort the submission
+       Participants_Db::debug_log(__METHOD__.' signup form aborted due to missing session', 2 );
+       return;
     }
 
     /*
@@ -2747,7 +2752,7 @@ class Participants_Db extends PDb_Base {
 
         if ( !self::nonce_check( filter_input( INPUT_POST, 'session_hash', FILTER_SANITIZE_SPECIAL_CHARS ), self::$main_submission_nonce_key . $post_input['action'] ) )
           return;
-
+        
         $_POST['private_id'] = '';
         if ( is_array( $columns ) ) {
          $columns[] = 'private_id';
