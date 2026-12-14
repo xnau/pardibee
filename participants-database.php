@@ -4,7 +4,7 @@
  * Plugin URI: https://xnau.com/wordpress-plugins/participants-database
  * Description: Plugin for managing a database of participants, members or volunteers
  * Author: Roland Barker, xnau webdesign
- * Version: 2.7.8.6.5
+ * Version: 2.7.8.6.6
  * Author URI: https://xnau.com
  * License: GPL3
  * Text Domain: participants-database
@@ -2398,10 +2398,6 @@ class Participants_Db extends PDb_Base {
     
     if ( $session_columns ) {
       $columns = self::get_field_indices( $session_columns, false );
-    } else {
-       // no session found: abort the submission
-       Participants_Db::debug_log(__METHOD__.' signup form aborted due to missing session', 2 );
-       return;
     }
 
     /*
@@ -2750,8 +2746,15 @@ class Participants_Db extends PDb_Base {
 
       case 'signup' :
 
-        if ( !self::nonce_check( filter_input( INPUT_POST, 'session_hash', FILTER_SANITIZE_SPECIAL_CHARS ), self::$main_submission_nonce_key . $post_input['action'] ) )
+        if ( !self::nonce_check( filter_input( INPUT_POST, 'session_hash', FILTER_SANITIZE_SPECIAL_CHARS ), self::$main_submission_nonce_key . $post_input['action'] ) ) {
           return;
+        }
+        
+        if ( ! $session_columns ) {
+            // no session found: abort the submission
+            Participants_Db::debug_log(__METHOD__.' signup form aborted due to missing session', 2 );
+            return;
+         }
         
         $_POST['private_id'] = '';
         if ( is_array( $columns ) ) {
